@@ -43,15 +43,18 @@ class RealTimeSpectrumPlot(BasePlot):
             self.band_prefix = "B"
 
         if self.data_memory:
-            self.update(self.data_memory)
+            self.update([self.data_memory])
 
     def update(self, data: list[dict]):
+        if not data: 
+            return
+
         self.data_memory = data[-1]  # Just take the last data entry.
         # Clear all existing lines on axes
         for line in self.ax.lines:
             line.remove()
 
-        self.plot_spectrum(data, self.band_prefix)
+        self.plot_spectrum(self.data_memory, self.band_prefix)
         self.ax.set_title(f"{self.spec_type} Light Spectrum")
         self.canvas.draw()
 

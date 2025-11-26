@@ -377,7 +377,8 @@ class OpenOBSApp(tk.Tk):
             self.log_text(",".join(parts[1:]), "left")
 
         if data_list:
-            self.plot.update(data_list)
+            if self.plot is not None:
+                self.plot.update(data_list)
             self.cal.update(data_list)
 
         # Schedule the next queue processing
