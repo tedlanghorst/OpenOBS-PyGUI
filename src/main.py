@@ -10,6 +10,8 @@ from tkcalendar import DateEntry
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import subprocess
+import threading
+import queue
 
 from util.serial_comm import SerialCommunicator
 from util.test_comm import TestCommunicator
@@ -24,6 +26,9 @@ OFF_CURRENT = 0.05
 ON_TIME = 0.96
 TEXT_COLUMNS = 60  # Adjusted for typical Python font widths
 UPDATE_INTERVAL_MS = 100  # Adjust the interval as needed
+# How often serial thread callbacks are run on the main thread. Keep this short:
+# the sensor only waits about 100 ms for the reply to its OPENOBS handshake.
+UI_QUEUE_INTERVAL_MS = 10
 
 
 class OpenOBSApp(tk.Tk):
@@ -52,7 +57,9 @@ class OpenOBSApp(tk.Tk):
         self.geometry(f"{window_width}x{window_height}")
 
         # --- Member Variables ---
-        self.ser_com = SerialCommunicator(self.log_text, self.process_received_sentence)
+        # Calls from the serial thread wait here until the main thread runs them.
+        self._ui_queue = queue.Queue()
+        self.ser_com = self._make_communicator(SerialCommunicator)
         self.sensor_type = None
         self.sensor = None
         self.plot = None
@@ -356,6 +363,35 @@ class OpenOBSApp(tk.Tk):
 
         # Periodically process the data queue
         self.after(UPDATE_INTERVAL_MS, self.process_data_queue)
+        self.after(UI_QUEUE_INTERVAL_MS, self._drain_ui_queue)
+
+    # --- Thread safety ---
+    # Tkinter widgets may only be touched from the main thread. The communicators
+    # read serial data on a background thread, so their callbacks are wrapped:
+    # a call from another thread is queued and run later by _drain_ui_queue().
+    def _make_communicator(self, communicator_class):
+        return communicator_class(
+            self._on_main_thread(self.log_text),
+            self._on_main_thread(self.process_received_sentence),
+        )
+
+    def _on_main_thread(self, func):
+        def wrapper(*args, **kwargs):
+            if threading.current_thread() is threading.main_thread():
+                func(*args, **kwargs)
+            else:
+                self._ui_queue.put((func, args, kwargs))
+
+        return wrapper
+
+    def _drain_ui_queue(self):
+        try:
+            while True:
+                func, args, kwargs = self._ui_queue.get_nowait()
+                func(*args, **kwargs)
+        except queue.Empty:
+            pass
+        self.after(UI_QUEUE_INTERVAL_MS, self._drain_ui_queue)
 
     def process_data_queue(self):
         """Process data from the serial communicator's queue."""
@@ -986,14 +1022,10 @@ class OpenOBSApp(tk.Tk):
     def toggle_communicator(self):
         """Switches between TestCommunicator and SerialCommunicator based on the checkbox state."""
         if self.use_test_comm.get():
-            self.ser_com = TestCommunicator(
-                self.log_text, self.process_received_sentence
-            )
+            self.ser_com = self._make_communicator(TestCommunicator)
             self.log_text("Switched to TestCommunicator.", "center", "info")
         else:
-            self.ser_com = SerialCommunicator(
-                self.log_text, self.process_received_sentence
-            )
+            self.ser_com = self._make_communicator(SerialCommunicator)
             self.log_text("Switched to SerialCommunicator.", "center", "info")
 
     def on_closing(self):
