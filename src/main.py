@@ -762,7 +762,10 @@ class OpenOBSApp(tk.Tk):
                 "-patmega328p",  # Microcontroller type (adjust if needed)
                 "-carduino",  # Programmer type
                 f"-P{port}",  # Serial port
-                "-b115200",  # Baud rate (adjust if needed)
+                # Bootloader baud rate. MiniCore uses 57600 for the 8 MHz external
+                # clock on OpenOBS boards. This is separate from the 250000 baud
+                # the firmware uses once it is running.
+                "-b57600",
                 f"-Uflash:w:{file_path}:i",  # Write the .hex file to flash memory
             ]
 

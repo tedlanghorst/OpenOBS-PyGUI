@@ -37,9 +37,27 @@ class VCNL4010Sensor(BaseSensor):
             row=0, column=0, sticky="w"
         )
         tk.Spinbox(
-            setting_frame, from_=0, to=255, textvariable=self.led_current_var
+            # VCNL4010 LED current is set in 10 mA steps up to 200 mA.
+            setting_frame,
+            from_=0,
+            to=200,
+            increment=10,
+            textvariable=self.led_current_var,
         ).grid(row=0, column=1, sticky="ew")
 
     def get_settings_words(self):
-        """Build the settings string for VCNL4010."""
-        return [str(self.led_current_var.get())]
+        """Build the settings words for VCNL4010: measurement flags, LED current (mA).
+
+        The firmware parses these in this order after the common SET words.
+        """
+        meas_bit_flags = 0
+        if self.cb_ambient_light_var.get():
+            meas_bit_flags |= 1  # Bit 0
+        if self.cb_backscatter_var.get():
+            meas_bit_flags |= 2  # Bit 1
+        if self.cb_pressure_var.get():
+            meas_bit_flags |= 4  # Bit 2
+        if self.cb_temperature_var.get():
+            meas_bit_flags |= 8  # Bit 3
+
+        return [str(meas_bit_flags), str(self.led_current_var.get())]
