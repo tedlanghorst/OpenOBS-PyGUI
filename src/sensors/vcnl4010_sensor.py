@@ -4,8 +4,8 @@ from tkinter import ttk
 
 
 class VCNL4010Sensor(BaseSensor):
-    def __init__(self, parent_frame):
-        super().__init__("VCNL4010", parent_frame)
+    def __init__(self, parent_frame, name="VCNL4010"):
+        super().__init__(name, parent_frame)
 
     def configure_gui(self, parent_frame):
         """Add GUI elements specific to VCNL4010."""
@@ -31,14 +31,14 @@ class VCNL4010Sensor(BaseSensor):
             meas_frame, text="Temperature", variable=self.cb_temperature_var
         ).pack(anchor="w")
 
-        setting_frame = ttk.LabelFrame(parent_frame, text="Settings", padding=(10, 5))
-        setting_frame.pack(fill="x", padx=5, pady=5)
-        ttk.Label(setting_frame, text="LED Current (mA):").grid(
+        self.setting_frame = ttk.LabelFrame(parent_frame, text="Settings", padding=(10, 5))
+        self.setting_frame.pack(fill="x", padx=5, pady=5)
+        ttk.Label(self.setting_frame, text="LED Current (mA):").grid(
             row=0, column=0, sticky="w"
         )
         tk.Spinbox(
             # VCNL4010 LED current is set in 10 mA steps up to 200 mA.
-            setting_frame,
+            self.setting_frame,
             from_=0,
             to=200,
             increment=10,
